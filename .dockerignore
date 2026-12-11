@@ -1,0 +1,11 @@
+cloud/
+__pycache__/
+*.pyc
+{templates,static
+README.md
+schema.sql
+mysql-deployment.yaml
+firebase-key.json
+shopease-24-firebase-adminsdk-fbsvc-*.json
+app_mysql_backup.py
+train_ppo.py

@@ -1,0 +1,149 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shopease-grafana-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  shopease-dashboard.json: |
+    {
+      "annotations": { "list": [] },
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "id": null,
+      "links": [],
+      "panels": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "decimals": 0, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 2 }, { "color": "red", "value": 4 } ] } }, "overrides": [] },
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "id": 1,
+          "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": [ "lastNotNull" ], "fields": "", "values": false } },
+          "title": "Active ShopEase Pods",
+          "type": "stat",
+          "targets": [ { "expr": "count(kube_pod_status_phase{namespace=\"default\",pod=~\"shopease-[a-z0-9-]+\",pod!~\"shopease-scaler-.*\",phase=\"Running\"})", "refId": "A" } ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "percent", "decimals": 2, "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "yellow", "value": 95 }, { "color": "green", "value": 99 } ] } }, "overrides": [] },
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+          "id": 2,
+          "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": [ "lastNotNull" ], "fields": "", "values": false } },
+          "title": "Site Availability (non-5xx %)",
+          "type": "stat",
+          "targets": [ { "expr": "(sum(rate(flask_http_request_total{job=\"shopease-service\",status!~\"5..\"}[2m])) / clamp_min(sum(rate(flask_http_request_total{job=\"shopease-service\"}[2m])), 0.0001)) * 100", "refId": "A" } ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "reqps" }, "overrides": [] },
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+          "id": 3,
+          "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": [ "lastNotNull" ], "fields": "", "values": false } },
+          "title": "Site Throughput (req/s)",
+          "type": "stat",
+          "targets": [ { "expr": "sum(rate(flask_http_request_total{job=\"shopease-service\"}[1m]))", "refId": "A" } ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "ms" }, "overrides": [] },
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+          "id": 4,
+          "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": [ "lastNotNull" ], "fields": "", "values": false } },
+          "title": "P95 Site Latency (ms)",
+          "type": "stat",
+          "targets": [ { "expr": "histogram_quantile(0.95, sum(rate(flask_http_request_duration_seconds_bucket{job=\"shopease-service\"}[2m])) by (le)) * 1000", "refId": "A" } ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+          "id": 5,
+          "title": "ShopEase Pod CPU (%) & Replicas",
+          "type": "timeseries",
+          "targets": [
+            { "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"default\",pod=~\"shopease-[a-z0-9-]+\",pod!~\"shopease-scaler-.*\",container=\"shopease\"}[2m])) * 100", "legendFormat": "CPU %", "refId": "A" },
+            { "expr": "count(kube_pod_status_phase{namespace=\"default\",pod=~\"shopease-[a-z0-9-]+\",pod!~\"shopease-scaler-.*\",phase=\"Running\"}) * 25", "legendFormat": "Pods (x25)", "refId": "B" }
+          ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+          "id": 6,
+          "title": "HTTP Requests by Status & Route",
+          "type": "timeseries",
+          "targets": [
+            { "expr": "sum(rate(flask_http_request_total{job=\"shopease-service\",status=~\"2..|3..\"}[1m]))", "legendFormat": "2xx/3xx OK", "refId": "A" },
+            { "expr": "sum(rate(flask_http_request_total{job=\"shopease-service\",status=~\"4..\"}[1m]))", "legendFormat": "4xx Client", "refId": "B" },
+            { "expr": "sum(rate(flask_http_request_total{job=\"shopease-service\",status=~\"5..\"}[1m]))", "legendFormat": "5xx Error", "refId": "C" }
+          ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "mebibytes" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+          "id": 7,
+          "title": "Workload Memory (App vs MySQL vs AI Scaler)",
+          "type": "timeseries",
+          "targets": [
+            { "expr": "sum(container_memory_working_set_bytes{namespace=\"default\",pod=~\"shopease-[a-z0-9-]+\",pod!~\"shopease-scaler-.*\",container=\"shopease\"}) / 1024 / 1024", "legendFormat": "ShopEase Web", "refId": "A" },
+            { "expr": "sum(container_memory_working_set_bytes{namespace=\"default\",pod=~\"mysql-.*\",container=\"mysql\"}) / 1024 / 1024", "legendFormat": "MySQL DB", "refId": "B" },
+            { "expr": "sum(container_memory_working_set_bytes{namespace=\"default\",pod=~\"shopease-scaler-.*\",container=\"scaler\"}) / 1024 / 1024", "legendFormat": "PPO Scaler", "refId": "C" }
+          ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+          "id": 8,
+          "title": "Site Latency (P95 vs Average)",
+          "type": "timeseries",
+          "targets": [
+            { "expr": "histogram_quantile(0.95, sum(rate(flask_http_request_duration_seconds_bucket{job=\"shopease-service\"}[2m])) by (le)) * 1000", "legendFormat": "P95 Latency", "refId": "A" },
+            { "expr": "(sum(rate(flask_http_request_duration_seconds_sum{job=\"shopease-service\"}[1m])) / clamp_min(sum(rate(flask_http_request_duration_seconds_count{job=\"shopease-service\"}[1m])), 0.0001)) * 1000", "legendFormat": "Avg Latency", "refId": "B" }
+          ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
+          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 21 },
+          "id": 9,
+          "title": "Cluster / AWS Node CPU Utilisation (%)",
+          "type": "timeseries",
+          "targets": [ { "expr": "(1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[2m]))) * 100", "legendFormat": "{{instance}}", "refId": "A" } ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
+          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 21 },
+          "id": 10,
+          "title": "Cluster / AWS Node Memory Utilisation (%)",
+          "type": "timeseries",
+          "targets": [ { "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "{{instance}}", "refId": "A" } ]
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "KBs" }, "overrides": [] },
+          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 21 },
+          "id": 11,
+          "title": "Pod & Node Network I/O (KB/s)",
+          "type": "timeseries",
+          "targets": [
+            { "expr": "sum(rate(container_network_receive_bytes_total{namespace=\"default\",pod=~\"shopease-[a-z0-9-]+\",pod!~\"shopease-scaler-.*\"}[2m])) / 1024", "legendFormat": "App Pod RX", "refId": "A" },
+            { "expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*|cbr.*\"}[2m])) / 1024", "legendFormat": "Node RX", "refId": "B" },
+            { "expr": "sum(rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|docker.*|cbr.*\"}[2m])) / 1024", "legendFormat": "Node TX", "refId": "C" }
+          ]
+        }
+      ],
+      "refresh": "5s",
+      "schemaVersion": 39,
+      "tags": [ "shopease", "autoscaler", "aws", "kubernetes" ],
+      "templating": { "list": [] },
+      "time": { "from": "now-15m", "to": "now" },
+      "timezone": "browser",
+      "title": "ShopEase Site, AI Autoscaler & Cluster Dashboard",
+      "uid": "shopease-autoscaler",
+      "version": 2
+    }

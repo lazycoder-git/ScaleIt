@@ -1,0 +1,27 @@
+# Secrets & Credentials
+shopease-24-firebase-adminsdk-fbsvc-*.json
+firebase-key.json
+.env
+*.pem
+*.key
+
+# Python & Editor Temp Files
+**/__pycache__/
+*.pyc
+*.swp
+apiVersion_
+
+# Legacy Linux / Backup / Unused Model Files (Windows trains via windows/train_ppo_agent.py)
+app_firestore_backup.py
+app_mysql_backup.py
+migrate_firestore_to_mysql.py
+train_ppo.py
+k8s_ppo_model.pth
+
+# Non-Windows / Report / Reference Folders
+linux/
+references/
+finalword/
+research_paper/
+cloudformation list-stacks/
+Efficient_Resource_Management_of_Kubernetes_Pods_using_Artificial_Intelligence_copy.pdf

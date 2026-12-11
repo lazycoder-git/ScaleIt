@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScaleIt – Self-Healing Infrastructure Platform</title>
+<style>
+:root {
+  --bg: #0b0f17;
+  --bg-elevated: #111827;
+  --panel: #151c2c;
+  --panel-alt: #0f1523;
+  --border: #232d42;
+  --border-strong: #32405c;
+  --text: #e5e7eb;
+  --text-strong: #f9fafb;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  --green: #10b981;
+  --green-bg: rgba(16, 185, 129, 0.12);
+  --red: #ef4444;
+  --red-bg: rgba(239, 68, 68, 0.12);
+  --amber: #f59e0b;
+  --amber-bg: rgba(245, 158, 11, 0.12);
+  --blue: #3b82f6;
+  --blue-bg: rgba(59, 130, 246, 0.12);
+  --violet: #8b5cf6;
+  --violet-bg: rgba(139, 92, 246, 0.14);
+  --sidebar-w: 248px;
+  --topbar-h: 58px;
+  --radius: 8px;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px; -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button, input, select {
+  font-family: inherit; font-size: 13px; color: var(--text);
+  background: var(--panel-alt); border: 1px solid var(--border);
+  border-radius: 6px; padding: 7px 11px; outline: none;
+}
+button { cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; transition: border-color .15s, background .15s; }
+button:hover { border-color: var(--border-strong); background: #1a2336; }
+input:focus, select:focus { border-color: var(--blue); }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.btn-primary:hover { background: #2563eb; border-color: #2563eb; }
+.btn-success { background: #065f46; border-color: var(--green); color: #ecfdf5; font-weight: 600; }
+.btn-success:hover { background: #047857; }
+.btn-danger { background: #7f1d1d; border-color: var(--red); color: #fef2f2; font-weight: 600; }
+.btn-danger:hover { background: #991b1b; }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+
+/* App Shell */
+.app { display: flex; min-height: 100vh; }
+.sidebar {
+  width: var(--sidebar-w); flex-shrink: 0;
+  background: var(--bg-elevated); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; left: 0; z-index: 30;
+}
+.brand {
+  height: var(--topbar-h); padding: 0 16px; display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.brand-logo {
+  width: 30px; height: 30px; border-radius: 7px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.25);
+}
+.brand-name { font-size: 14px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.01em; }
+.brand-sub { font-size: 11px; color: var(--muted); }
+
+.nav { flex: 1; padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.nav-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); padding: 10px 10px 4px; font-weight: 600; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px;
+  color: var(--muted); font-weight: 500; cursor: pointer; border: 1px solid transparent;
+  transition: all .14s;
+}
+.nav-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+.nav-item.active {
+  background: rgba(59, 130, 246, 0.12); color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.28); font-weight: 600;
+}
+.nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+.sidebar-footer {
+  padding: 12px; border-top: 1px solid var(--border); background: rgba(11,15,23,0.45);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.cluster-pill {
+  padding: 8px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot.amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+.main-wrap { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  height: var(--topbar-h); background: var(--bg-elevated); border-bottom: 1px solid var(--border);
+  padding: 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  position: sticky; top: 0; z-index: 20;
+}
+.crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.crumb-root { color: var(--muted); }
+.crumb-title { color: var(--text-strong); font-weight: 600; }
+.topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.content { padding: 22px; max-width: 1480px; width: 100%; margin: 0 auto; }
+
+/* Banners, Badges, Cards */
+.mode-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 14px; border-radius: var(--radius); margin-bottom: 18px;
+  font-size: 12px; border: 1px solid var(--border);
+}
+.mode-banner.live { background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.3); color: #a7f3d0; }
+.mode-banner.sim { background: rgba(245, 158, 11, 0.09); border-color: rgba(245, 158, 11, 0.32); color: #fde68a; }
+
+.page-head { margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.02em; }
+.page-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
+.grid-2-1 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-bottom: 16px; }
+
+.card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.22);
+}
+.card-title {
+  font-size: 13px; font-weight: 600; color: var(--text-strong);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 12px;
+}
+.metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.metric-val { font-size: 26px; font-weight: 700; color: var(--text-strong); margin: 6px 0 4px; letter-spacing: -0.02em; }
+.metric-sub { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  border: 1px solid transparent;
+}
+.badge.green { background: var(--green-bg); color: #34d399; border-color: rgba(16,185,129,0.28); }
+.badge.red { background: var(--red-bg); color: #f87171; border-color: rgba(239,68,68,0.28); }
+.badge.amber { background: var(--amber-bg); color: #fbbf24; border-color: rgba(245,158,11,0.28); }
+.badge.blue { background: var(--blue-bg); color: #60a5fa; border-color: rgba(59,130,246,0.28); }
+.badge.violet { background: var(--violet-bg); color: #c4b5fd; border-color: rgba(139,92,246,0.28); }
+.badge.gray { background: rgba(148,163,184,0.12); color: #cbd5e1; border-color: rgba(148,163,184,0.25); }
+
+.kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.kv-box {
+  background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+}
+.kv-k { font-size: 11px; color: var(--muted); }
+.kv-v { font-size: 14px; font-weight: 600; color: var(--text-strong); margin-top: 3px; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; background: rgba(11,15,23,0.35); }
+tr:hover td { background: rgba(255,255,255,0.02); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+/* Charts */
+.chart-box { position: relative; width: 100%; height: 210px; background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.chart-box.sm { height: 52px; padding: 3px; margin-top: 8px; }
+canvas { width: 100%; height: 100%; display: block; }
+.seg-btns { display: inline-flex; background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 2px; }
+.seg-btns button { border: none; background: transparent; padding: 4px 9px; font-size: 11.5px; color: var(--muted); border-radius: 4px; }
+.seg-btns button.active { background: var(--blue-bg); color: #93c5fd; font-weight: 600; }
+
+/* Timeline & Workflow */
+.pipeline {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 12px 0 4px;
+}
+.stage {
+  background: var(--panel-alt); border: 1px solid var(--border); border-radius: 8px; padding: 11px;
+  position: relative;
+}
+.stage.done { border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.06); }
+.stage.active { border-color: rgba(59,130,246,0.6); background: rgba(59,130,246,0.09); }
+.stage.failed { border-color: rgba(239,68,68,0.55); background: rgba(239,68,68,0.07); }
+.stage-num { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.stage-title { font-size: 12px; font-weight: 600; color: var(--text-strong); margin: 4px 0; }
+.stage-desc { font-size: 11px; color: var(--muted); }
+
+/* Feed & Terminal */
+.feed { display: flex; flex-direction: column; gap: 8px; max-height: 310px; overflow-y: auto; }
+.feed-item {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px;
+  background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px;
+}
+.terminal {
+  background: #070b12; border: 1px solid var(--border); border-radius: 6px;
+  padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.8px; line-height: 1.5; color: #cbd5e1; max-height: 330px; overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+/* Modal & Toast */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(5, 8, 15, 0.72); backdrop-filter: blur(2px);
+  display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  width: 100%; max-width: 720px; background: var(--bg-elevated);
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.55); overflow: hidden;
+}
+.modal-head {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.modal-body { padding: 16px 18px; max-height: 70vh; overflow-y: auto; }
+.modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+.toasts { position: fixed; bottom: 18px; right: 18px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+.toast {
+  background: var(--bg-elevated); border: 1px solid var(--border-strong); border-left-width: 4px;
+  padding: 10px 13px; border-radius: 6px; font-size: 12.5px; box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+}
+.toast.ok { border-left-color: var(--green); }
+.toast.warn { border-left-color: var(--amber); }
+.toast.err { border-left-color: var(--red); }
+
+.empty { text-align: center; padding: 28px; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+
+@media (max-width: 1180px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .pipeline { grid-template-columns: repeat(3, 1fr); }
+  .grid-2-1, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 820px) {
+  .sidebar { width: 68px; }
+  .brand-text, .nav-label, .nav-section, .sidebar-footer .hide-sm { display: none; }
+  .main-wrap { margin-left: 68px; }
+  .grid-4 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo" id="logoIcon"></div>
+      <div class="brand-text">
+        <div class="brand-name">ScaleIt</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="sidebarNav">
+      <div class="nav-section">Platform</div>
+      <div class="nav-item active" data-page="overview"><span class="ico" data-ico="layout"></span><span class="nav-label">Overview</span></div>
+      <div class="nav-item" data-page="cluster"><span class="ico" data-ico="server"></span><span class="nav-label">Cluster Monitoring</span></div>
+      <div class="nav-item" data-page="pods"><span class="ico" data-ico="box"></span><span class="nav-label">Pod Management</span></div>
+      <div class="nav-item" data-page="scaling"><span class="ico" data-ico="sliders"></span><span class="nav-label">Auto Scaling</span></div>
+      <div class="nav-item" data-page="healing"><span class="ico" data-ico="shield"></span><span class="nav-label">Self-Healing</span></div>
+      <div class="nav-section">Operations</div>
+      <div class="nav-item" data-page="load"><span class="ico" data-ico="zap"></span><span class="nav-label">Load Testing</span></div>
+      <div class="nav-item" data-page="events"><span class="ico" data-ico="terminal"></span><span class="nav-label">Events &amp; Logs</span></div>
+      <div class="nav-item" data-page="settings"><span class="ico" data-ico="settings"></span><span class="nav-label">Settings</span></div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="cluster-pill">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px;">
+            <span class="dot amber" id="sideDot"></span>
+            <span class="hide-sm" id="sideConn">Checking...</span>
+          </span>
+          <span class="badge gray hide-sm" id="sideModeTag">SYNC</span>
+        </div>
+        <div class="hide-sm mono" id="sideClusterName" style="color:var(--muted);font-size:11px;">docker-desktop</div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:26px;height:26px;border-radius:50%;background:#1e293b;border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">SI</div>
+          <div class="hide-sm">
+            <div style="font-size:12px;font-weight:600;">Platform Admin</div>
+            <div style="font-size:10.5px;color:var(--muted);">CSE Final-Year</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="crumb">
+        <span class="crumb-root">ScaleIt</span>
+        <span style="color:var(--dim);">/</span>
+        <span class="crumb-title" id="topBreadcrumb">Overview</span>
+      </div>
+
+      <div class="topbar-right">
+        <select id="clusterSelect" title="Kubernetes Cluster" onchange="onClusterChange()">
+          <option value="auto">Cluster: Auto-Detect</option>
+          <option value="docker-desktop">docker-desktop (Local kind)</option>
+          <option value="shopease-cluster">shopease-cluster (AWS EKS ap-south-1)</option>
+        </select>
+
+        <select id="nsSelect" title="Namespace Filter" onchange="renderCurrentPage()">
+          <option value="all">Namespace: All</option>
+          <option value="default" selected>Namespace: default</option>
+          <option value="monitoring">Namespace: monitoring</option>
+          <option value="kube-system">Namespace: kube-system</option>
+        </select>
+
+        <span class="badge amber" id="connPill"><span class="dot amber"></span>&nbsp;<span id="connText">Connecting</span></span>
+        <span style="font-size:11.5px;color:var(--muted);" id="lastUpdated">Updated: --</span>
+
+        <button class="btn-ghost" title="Notifications" onclick="toggleNotifications()" style="position:relative;">
+          <span class="ico" data-ico="bell"></span>
+          <span id="notifCount" class="badge blue" style="padding:1px 5px;font-size:10px;">0</span>
+        </button>
+
+        <a class="badge gray" href="http://localhost:5000" target="_blank" title="Open ShopEase Site">ShopEase :5000</a>
+        <a class="badge violet" href="http://localhost:3000/d/shopease-autoscaler" target="_blank" title="Open Grafana Dashboard">Grafana :3000</a>
+      </div>
+    </header>
+
+    <main class="content">
+      <div id="modeBanner" class="mode-banner sim">
+        <span id="modeBannerText">Connecting to ScaleIt API &amp; Prometheus...</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button onclick="manualRefresh()" style="padding:4px 9px;font-size:11.5px;">Refresh</button>
+          <button id="toggleSimBtn" onclick="toggleSimulatedMode()" style="padding:4px 9px;font-size:11.5px;">Switch Mode</button>
+        </div>
+      </div>
+
+      <div id="pageRoot"></div>
+    </main>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="modalTitle" style="font-size:14px;">Details</strong>
+      <button class="btn-ghost" onclick="closeModal()" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot">
+      <button onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// Lucide-style Crisp Inline SVG Icons
+// ─────────────────────────────────────────────────────────────
+const ICONS = {
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  layout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+  server: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>',
+  box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+  zap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  terminal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
+};
+
+document.getElementById('logoIcon').innerHTML = ICONS.shield.replace('<svg ', '<svg style="width:17px;height:17px;" ');
+document.querySelectorAll('.ico').forEach(el => { el.innerHTML = ICONS[el.dataset.ico] || ''; });
+
+// ─────────────────────────────────────────────────────────────
+// FastAPI-Ready Backend Client + Honest Live / Simulated State
+// ─────────────────────────────────────────────────────────────
+const state = {
+  page: 'overview',
+  forceSimulated: false,
+  liveConnected: false,
+  apiBase: localStorage.getItem('cgApiBase') || ((location.protocol.startsWith('http') && location.port === '8888') ? location.origin : 'http://localhost:8888'),
+  promBase: localStorage.getItem('cgPromBase') || ((location.protocol.startsWith('http') && location.port === '8888') ? location.origin : 'http://localhost:9090'),
+  grafanaUrl: localStorage.getItem('cgGrafanaUrl') || 'http://localhost:3000/d/shopease-autoscaler',
+  refreshMs: Number(localStorage.getItem('cgRefreshMs') || 5000),
+  timeframe: '15m',
+  podSearch: '',
+  podStatusFilter: 'ALL',
+  eventFilter: 'ALL',
+  eventSearch: '',
+  selectedLogTarget: 'deployment/shopease-scaler',
+  simLoadRunning: false,
+  simLoadUsers: 50,
+  simLoadRate: 45,
+  simLoadDuration: 120,
+  simElapsed: 0,
+  scalingConfig: { minReplicas: 1, maxReplicas: 4, targetCpu: 35, enabled: true },
+  notifications: [],
+  // Live/Mock Telemetry Arrays
+  cpuSeries: [12, 14, 13, 18, 22, 41, 48, 39, 28, 19, 15, 14],
+  memSeries: [11, 11.2, 11.4, 11.8, 12.1, 12.6, 11.9, 11.5, 11.3, 11.2, 11.0, 10.9],
+  netSeries: [0.4, 0.5, 0.7, 1.2, 1.8, 3.1, 3.6, 2.9, 1.9, 1.1, 0.6, 0.5],
+  repSeries: [1, 1, 1, 1, 1, 2, 3, 3, 2, 1, 1, 1],
+  rpsSeries: [1.2, 1.4, 2.0, 4.5, 9.8, 24.5, 31.2, 27.0, 12.1, 3.8, 1.5, 1.2],
+  latSeries: [14, 15, 16, 22, 34, 48, 52, 41, 29, 18, 15, 14],
+  clusterInfo: {
+    context: 'docker-desktop',
+    k8sVersion: 'v1.36.1',
+    isAws: false,
+    healthyNodes: 1,
+    nodes: [{ name: 'desktop-control-plane', ready: true, instance: 'local-kind', zone: 'local', kubelet: 'v1.36.1', cpuCap: '16', memCap: '16Gi' }],
+    pods: [
+      { name: 'shopease-6b7c9d4f5-x9k2m', namespace: 'default', status: 'Running', phase: 'Running', ready: true, restarts: 0, node: 'desktop-control-plane', cpu: '14.2%', mem: '94 MiB', age: '18m' },
+      { name: 'shopease-scaler-7d8f9c6b-k4p1q', namespace: 'default', status: 'Running', phase: 'Running', ready: true, restarts: 0, node: 'desktop-control-plane', cpu: '4.1%', mem: '142 MiB', age: '18m' },
+      { name: 'mysql-55979486b8-s5mnt', namespace: 'default', status: 'Running', phase: 'Running', ready: true, restarts: 0, node: 'desktop-control-plane', cpu: '6.8%', mem: '286 MiB', age: '19m' },
+      { name: 'prometheus-kube-prometheus-prometheus-0', namespace: 'monitoring', status: 'Running', phase: 'Running', ready: true, restarts: 0, node: 'desktop-control-plane', cpu: '11.4%', mem: '412 MiB', age: '22m' },
+      { name: 'prometheus-grafana-6f4b89c-m2n8z', namespace: 'monitoring', status: 'Running', phase: 'Running', ready: true, restarts: 0, node: 'desktop-control-plane', cpu: '3.2%', mem: '118 MiB', age: '22m' }
+    ],
+    deployment: { desiredReplicas: 1, replicas: 1, readyReplicas: 1 }
+  },
+  scalingHistory: [
+    { time: '16:40:15', prev: 1, next: 2, trigger: 'CPU 47.3% > 35% (Rule)', source: 'Rule' },
+    { time: '16:40:30', prev: 2, next: 3, trigger: 'CPU 49.8% + RPS High (PPO)', source: 'PPO' },
+    { time: '16:40:45', prev: 3, next: 4, trigger: 'CPU 74.8% > 50% (Safety)', source: 'Safety Rule' },
+    { time: '16:45:15', prev: 4, next: 2, trigger: 'CPU 4.2% < 15% (Idle -2)', source: 'PPO' },
+    { time: '16:45:30', prev: 2, next: 1, trigger: 'CPU 0.0% < 15% (Idle -1)', source: 'Rule' }
+  ],
+  healing: {
+    status: 'Healthy',
+    totalFailures: 3,
+    attempts: 3,
+    succeeded: 3,
+    failed: 0,
+    avgRecoverySec: 8.4,
+    activeStage: 6, // 1..6
+    lastFailedPod: 'shopease-6b7c9d4f5-a1b2c',
+    lastReplacementPod: 'shopease-6b7c9d4f5-x9k2m',
+    lastReason: 'Liveness probe failed / Controlled pod termination',
+    history: [
+      { time: '16:32:10', failedPod: 'shopease-6b7c9d4f5-a1b2c', replacementPod: 'shopease-6b7c9d4f5-x9k2m', reason: 'Controlled fault injection', duration: '7.8s', status: 'Recovered' },
+      { time: '15:54:02', failedPod: 'shopease-6b7c9d4f5-p8q4r', replacementPod: 'shopease-6b7c9d4f5-a1b2c', reason: 'HTTP /healthz timeout (503)', duration: '9.1s', status: 'Recovered' },
+      { time: '14:18:45', failedPod: 'mysql-55979486b8-z2w9x', replacementPod: 'mysql-55979486b8-s5mnt', reason: 'Container OOMKilled exit 137', duration: '8.3s', status: 'Recovered' }
+    ]
+  },
+  events: [
+    { timestamp: '16:45:30', type: 'Normal', category: 'Recovery', reason: 'PodRecovered', resource: 'Pod/shopease-6b7c9d4f5-x9k2m', namespace: 'default', message: 'Replacement pod passed readiness probe; traffic restored' },
+    { timestamp: '16:45:22', type: 'Normal', category: 'Recovery', reason: 'SuccessfulCreate', resource: 'ReplicaSet/shopease-6b7c9d4f5', namespace: 'default', message: 'Created replacement pod shopease-6b7c9d4f5-x9k2m' },
+    { timestamp: '16:45:20', type: 'Warning', category: 'Failure', reason: 'Unhealthy', resource: 'Pod/shopease-6b7c9d4f5-a1b2c', namespace: 'default', message: 'Liveness probe failed: container terminated' },
+    { timestamp: '16:40:45', type: 'Normal', category: 'Scaling', reason: 'ScaledDeployment', resource: 'Deployment/shopease', namespace: 'default', message: 'Scaled shopease replicas 3 -> 4 (Safety Rule, CPU 74.8%)' },
+    { timestamp: '16:40:15', type: 'Normal', category: 'Scaling', reason: 'AutoscalerTriggered', resource: 'Deployment/shopease', namespace: 'default', message: 'Scaled shopease replicas 1 -> 2 (CPU 47.3% > 35%)' },
+    { timestamp: '16:39:50', type: 'Normal', category: 'Normal', reason: 'Started', resource: 'Pod/shopease-scaler-7d8f9c6b-k4p1q', namespace: 'default', message: 'Started PPO + Transformer autoscaler container' }
+  ],
+  scalerLogs: [
+    '[Step 0024] HIGH | Pods: 1 | CPU: 47.3% | Mem: 12.1% | RPS: 68.0% | PPO: +1 (78.4%) | Source: PPO | Result: 1 -> 2 pods',
+    '[Step 0025] HIGH | Pods: 2 | CPU: 49.8% | Mem: 9.4% | RPS: 74.2% | PPO: +2 (81.2%) | Source: PPO | Result: 2 -> 4 pods',
+    '[Step 0030] LOW  | Pods: 4 | CPU: 4.1% | Mem: 10.8% | RPS: 0.0% | PPO: -2 (76.5%) | Source: PPO | Result: 4 -> 2 pods'
+  ],
+  loadStatus: { running: false, threads: 50, ok: 0, fail: 0, total: 0, availability: 100.0, errorRate: 0.0, rps: 0.0, meanMs: 0.0, p95Ms: 0.0, elapsed: 0 },
+  routes: [
+    { method: 'GET', path: '/', status: '200', rps: 0.0 },
+    { method: 'GET', path: '/product/1', status: '200', rps: 0.0 },
+    { method: 'GET', path: '/metrics', status: '200', rps: 0.2 }
+  ]
+};
+
+// ─────────────────────────────────────────────────────────────
+// IST Timezone & Toast / Modal Helpers
+// ─────────────────────────────────────────────────────────────
+function formatIST(raw) {
+  if (!raw) return '--';
+  const norm = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(String(raw).trim())
+    ? String(raw).trim().replace(' ', 'T') + 'Z'
+    : raw;
+  const d = new Date(norm);
+  if (Number.isNaN(d.getTime())) return String(raw).replace('T', ' ').replace('Z', '').slice(0, 19);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(d).map(p => [p.type, p.value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second} IST`;
+}
+
+function nowIST() {
+  return new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }) + ' IST';
+}
+
+function toast(msg, kind = 'ok') {
+  const wrap = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+  state.notifications.unshift({ time: nowIST(), msg, kind });
+  state.notifications = state.notifications.slice(0, 15);
+  document.getElementById('notifCount').textContent = state.notifications.length;
+}
+
+function openModal(title, bodyHtml, footHtml) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHtml;
+  document.getElementById('modalFoot').innerHTML = footHtml || '<button onclick="closeModal()">Close</button>';
+  document.getElementById('modalBackdrop').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+
+function toggleNotifications() {
+  const list = state.notifications.length
+    ? state.notifications.map(n => `<div class="feed-item"><span class="badge ${n.kind==='ok'?'green':n.kind==='err'?'red':'amber'}">${n.kind.toUpperCase()}</span><div><div style="font-weight:600;">${n.msg}</div><div style="font-size:11px;color:var(--muted);">${n.time}</div></div></div>`).join('')
+    : '<div class="empty">No notifications yet.</div>';
+  openModal('Platform Notifications', `<div class="feed">${list}</div>`, '<button onclick="state.notifications=[];document.getElementById(\'notifCount\').textContent=0;closeModal();">Clear All</button><button class="btn-primary" onclick="closeModal()">Done</button>');
+}
+
+// ─────────────────────────────────────────────────────────────
+// Chart Drawing Utility (Clean Canvas Line/Area Chart)
+// ─────────────────────────────────────────────────────────────
+function drawLineChart(canvasId, seriesList, opts = {}) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const rect = c.parentElement.getBoundingClientRect();
+  const w = c.width = Math.max(240, rect.width - 16);
+  const h = c.height = Math.max(44, rect.height - (opts.compact ? 6 : 16));
+  ctx.clearRect(0, 0, w, h);
+
+  const allVals = seriesList.flatMap(s => s.data).filter(Number.isFinite);
+  if (!allVals.length) {
+    ctx.fillStyle = '#64748b'; ctx.font = '12px sans-serif';
+    ctx.fillText('No telemetry samples yet', 12, h / 2);
+    return;
+  }
+  const min = opts.min !== undefined ? opts.min : Math.min(...allVals, 0);
+  const max = opts.max !== undefined ? Math.max(opts.max, ...allVals) : Math.max(...allVals, 1);
+  const range = Math.max(max - min, 0.001);
+  const padTop = opts.compact ? 4 : 22, padBot = opts.compact ? 4 : 16, padX = opts.compact ? 4 : 10;
+
+  if (!opts.compact) {
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const y = padTop + ((h - padTop - padBot) * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padX, y); ctx.lineTo(w - padX, y); ctx.stroke();
+    }
+  }
+
+  seriesList.forEach(s => {
+    const data = s.data.filter(Number.isFinite);
+    if (!data.length) return;
+    ctx.strokeStyle = s.color || '#3b82f6';
+    ctx.lineWidth = opts.compact ? 1.8 : 2.1;
+    ctx.beginPath();
+    data.forEach((v, idx) => {
+      const x = data.length === 1 ? w / 2 : padX + (idx * (w - padX * 2)) / (data.length - 1);
+      const y = h - padBot - ((v - min) / range) * (h - padTop - padBot);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    if (s.fill && data.length > 1) {
+      ctx.lineTo(padX + (w - padX * 2), h - padBot);
+      ctx.lineTo(padX, h - padBot);
+      ctx.closePath();
+      ctx.fillStyle = s.fill;
+      ctx.fill();
+    }
+  });
+
+  if (!opts.compact) {
+    let lx = padX;
+    ctx.font = '11px Inter, sans-serif';
+    seriesList.forEach(s => {
+      const latest = s.data.length ? s.data[s.data.length - 1] : 0;
+      const txt = `${s.label}: ${Number(latest).toFixed(opts.decimals ?? 1)}${s.unit || ''}`;
+      ctx.fillStyle = s.color; ctx.fillRect(lx, 6, 8, 8);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillText(txt, lx + 12, 14);
+      lx += ctx.measureText(txt).width + 26;
+    });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// API Polling (Real Kubernetes + Prometheus, or Explicit Mock)
+// ─────────────────────────────────────────────────────────────
+async function apiFetch(path) {
+  const r = await fetch(state.apiBase + path, { signal: AbortSignal.timeout(3500) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function promQuery(q) {
+  const r = await fetch(state.promBase + '/api/v1/query?query=' + encodeURIComponent(q), { signal: AbortSignal.timeout(3500) });
+  if (!r.ok) throw new Error('Prom ' + r.status);
+  const j = await r.json();
+  return j.data?.result || [];
+}
+async function promRange(q, mins) {
+  const end = Math.floor(Date.now() / 1000);
+  const start = end - mins * 60;
+  const step = Math.max(15, Math.floor((mins * 60) / 40));
+  const r = await fetch(state.promBase + `/api/v1/query_range?query=${encodeURIComponent(q)}&start=${start}&end=${end}&step=${step}`, { signal: AbortSignal.timeout(4000) });
+  if (!r.ok) return [];
+  const j = await r.json();
+  const res = j.data?.result || [];
+  if (!res.length) return [];
+  const map = new Map();
+  res.forEach(s => (s.values || []).forEach(([t, v]) => {
+    const n = Number(v); if (Number.isFinite(n)) map.set(Number(t), (map.get(Number(t)) || 0) + n);
+  }));
+  return [...map.entries()].sort((a,b) => a[0] - b[0]).map(p => p[1]);
+}
+
+function tfMinutes() {
+  return state.timeframe === '5m' ? 5 : state.timeframe === '1h' ? 60 : state.timeframe === '24h' ? 1440 : 15;
+}
+
+async function pollLive() {
+  if (state.forceSimulated) {
+    tickSimulation();
+    updateConnectionUI(false);
+    renderCurrentPage(true);
+    return;
+  }
+
+  try {
+    const [cluster, evData, scalerLogs, loadStat] = await Promise.all([
+      apiFetch('/api/cluster-info'),
+      apiFetch('/api/events').catch(() => null),
+      apiFetch('/api/scaler-logs').catch(() => null),
+      apiFetch('/api/load-test/status').catch(() => null)
+    ]);
+
+    if (!cluster || !cluster.live) throw new Error('Cluster unreachable');
+    state.liveConnected = true;
+
+    state.clusterInfo = {
+      ...cluster,
+      pods: (cluster.pods || []).map(p => ({
+        ...p,
+        cpu: p.phase === 'Running' ? '--' : '0%',
+        mem: p.phase === 'Running' ? '--' : '0 MiB',
+        age: p.start ? formatAge(p.start) : '--'
+      }))
+    };
+
+    if (cluster.scalerConfig) {
+      state.scalingConfig = {
+        minReplicas: cluster.scalerConfig.MinReplicas,
+        maxReplicas: cluster.scalerConfig.MaxReplicas,
+        targetCpu: cluster.scalerConfig.TargetCpu,
+        enabled: cluster.scalerConfig.Enabled
+      };
+    }
+
+    if (evData && evData.events && evData.events.length) {
+      state.events = evData.events.map(e => ({
+        timestamp: formatIST(e.timestamp),
+        type: e.type || 'Normal',
+        category: categorizeEvent(e),
+        reason: e.reason || '',
+        resource: e.resource || '',
+        namespace: e.namespace || 'default',
+        message: e.message || ''
+      }));
+    }
+
+    if (scalerLogs && scalerLogs.lines && scalerLogs.lines.length) {
+      state.scalerLogs = scalerLogs.lines;
+      extractLiveScalingHistory(scalerLogs.lines);
+    }
+
+    if (loadStat) state.loadStatus = loadStat;
+
+    // Fetch live Prometheus metrics when Prometheus proxy is responding
+    try {
+      const mins = tfMinutes();
+      const [cpuH, memH, netH, rpsH, latH, routeRes] = await Promise.all([
+        promRange('sum(rate(container_cpu_usage_seconds_total{namespace="default",pod=~"shopease-[a-z0-9-]+",pod!~"shopease-scaler-.*",container="shopease"}[2m]))*100', mins),
+        promRange('(sum(container_memory_working_set_bytes{namespace="default",pod=~"shopease-[a-z0-9-]+",pod!~"shopease-scaler-.*",container="shopease"})/clamp_min(count(kube_pod_status_phase{namespace="default",pod=~"shopease-[a-z0-9-]+",pod!~"shopease-scaler-.*",phase="Running"})*536870912,1))*100', mins),
+        promRange('sum(rate(container_network_receive_bytes_total{namespace="default",pod=~"shopease-[a-z0-9-]+",pod!~"shopease-scaler-.*"}[2m]))/1024', mins),
+        promRange('sum(rate(flask_http_request_total{job="shopease-service"}[1m]))', mins),
+        promRange('histogram_quantile(0.95, sum(rate(flask_http_request_duration_seconds_bucket{job="shopease-service"}[2m])) by (le))*1000', mins),
+        promQuery('sum by (method, path, status) (rate(flask_http_request_total{job="shopease-service"}[2m]))')
+      ]);
+      if (cpuH.length) state.cpuSeries = cpuH;
+      if (memH.length) state.memSeries = memH;
+      if (netH.length) state.netSeries = netH;
+      if (rpsH.length) state.rpsSeries = rpsH;
+      if (latH.length) state.latSeries = latH;
+      if (routeRes.length) {
+        state.routes = routeRes.map(s => ({
+          method: s.metric.method || 'GET',
+          path: s.metric.path || '/',
+          status: s.metric.status || '200',
+          rps: parseFloat(s.value[1]) || 0
+        })).sort((a,b) => b.rps - a.rps);
+      }
+      const curReps = state.clusterInfo.deployment.readyReplicas || state.clusterInfo.deployment.replicas || 1;
+      state.repSeries = [...state.repSeries.slice(-29), curReps];
+    } catch {}
+
+    updateConnectionUI(true);
+  } catch {
+    state.liveConnected = false;
+    tickSimulation();
+    updateConnectionUI(false);
+  }
+
+  document.getElementById('lastUpdated').textContent = 'Updated: ' + nowIST();
+  renderCurrentPage(true);
+}
+
+function extractLiveScalingHistory(lines) {
+  const hist = [];
+  let lastTrigger = '';
+  lines.forEach(line => {
+    const sigM = line.match(/Signals\s*:\s*(.+)/);
+    const srcM = line.match(/Source\s*:\s*(.+)/);
+    const resM = line.match(/Result\s*:\s*(\d+)\s*.*?(\d+)\s*pods/);
+    if (sigM) lastTrigger = sigM[1].trim();
+    if (srcM) lastTrigger = `${srcM[1].trim()} (${lastTrigger || 'metrics'})`;
+    if (resM && resM[1] !== resM[2]) {
+      hist.unshift({ time: 'Live log', prev: Number(resM[1]), next: Number(resM[2]), trigger: lastTrigger || 'Autoscaler', source: srcM ? srcM[1].trim() : 'Rule' });
+    }
+  });
+  if (hist.length) state.scalingHistory = hist.slice(0, 12);
+}
+
+function categorizeEvent(e) {
+  const msg = ((e.reason || '') + ' ' + (e.message || '')).toLowerCase();
+  if (msg.includes('unhealthy') || msg.includes('failed') || msg.includes('kill') || msg.includes('backoff')) return 'Failure';
+  if (msg.includes('recover') || msg.includes('started') || msg.includes('created')) return 'Recovery';
+  if (msg.includes('scale') || msg.includes('replica')) return 'Scaling';
+  return e.type === 'Warning' ? 'Warning' : 'Normal';
+}
+
+function formatAge(iso) {
+  const sec = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (sec < 60) return sec + 's';
+  if (sec < 3600) return Math.floor(sec / 60) + 'm';
+  return Math.floor(sec / 3600) + 'h';
+}
+
+function tickSimulation() {
+  const lastCpu = state.cpuSeries[state.cpuSeries.length - 1] || 15;
+  let targetCpu = state.simLoadRunning ? Math.min(94, 45 + state.simLoadUsers * 0.45 + (Math.random() * 10 - 5)) : (11 + Math.random() * 6);
+  const nextCpu = Math.max(2, Math.min(100, lastCpu * 0.65 + targetCpu * 0.35));
+  const curReps = state.clusterInfo.deployment.replicas || 1;
+  let nextReps = curReps;
+  if (state.scalingConfig.enabled) {
+    if (nextCpu > state.scalingConfig.targetCpu && curReps < state.scalingConfig.maxReplicas) nextReps = curReps + 1;
+    else if (nextCpu < 15 && curReps > state.scalingConfig.minReplicas) nextReps = curReps - 1;
+  }
+  if (nextReps !== curReps) {
+    state.clusterInfo.deployment = { desiredReplicas: nextReps, replicas: nextReps, readyReplicas: nextReps };
+    state.scalingHistory.unshift({ time: new Date().toLocaleTimeString(), prev: curReps, next: nextReps, trigger: `Simulated CPU ${nextCpu.toFixed(1)}% vs target ${state.scalingConfig.targetCpu}%`, source: 'Simulated' });
+    state.scalingHistory = state.scalingHistory.slice(0, 12);
+    state.events.unshift({ timestamp: new Date().toLocaleTimeString(), type: 'Normal', category: 'Scaling', reason: 'SimulatedScale', resource: 'Deployment/shopease', namespace: 'default', message: `[SIMULATED] Scaled replicas ${curReps} -> ${nextReps}` });
+  }
+  state.cpuSeries = [...state.cpuSeries.slice(-23), Number(nextCpu.toFixed(1))];
+  state.memSeries = [...state.memSeries.slice(-23), Number((11 + nextCpu * 0.08).toFixed(1))];
+  state.netSeries = [...state.netSeries.slice(-23), Number((0.4 + nextCpu * 0.04).toFixed(2))];
+  state.repSeries = [...state.repSeries.slice(-23), nextReps];
+  const rps = state.simLoadRunning ? Number((state.simLoadUsers * 0.72 + Math.random() * 4).toFixed(1)) : Number((0.8 + Math.random() * 0.8).toFixed(1));
+  state.rpsSeries = [...state.rpsSeries.slice(-23), rps];
+  state.latSeries = [...state.latSeries.slice(-23), Number((14 + nextCpu * 0.45).toFixed(1))];
+
+  if (state.simLoadRunning) {
+    state.simElapsed += state.refreshMs / 1000;
+    const addOk = Math.round(rps * (state.refreshMs / 1000));
+    state.loadStatus = {
+      running: true,
+      threads: state.simLoadUsers,
+      ok: state.loadStatus.ok + addOk,
+      fail: state.loadStatus.fail,
+      total: state.loadStatus.total + addOk,
+      availability: 99.8,
+      errorRate: 0.2,
+      rps,
+      meanMs: Number((18 + nextCpu * 0.3).toFixed(1)),
+      p95Ms: Number((28 + nextCpu * 0.5).toFixed(1)),
+      elapsed: Number(state.simElapsed.toFixed(1))
+    };
+    if (state.simLoadDuration > 0 && state.simElapsed >= state.simLoadDuration) state.simLoadRunning = false;
+  }
+}
+
+function updateConnectionUI(isLive) {
+  const pill = document.getElementById('connPill');
+  const text = document.getElementById('connText');
+  const sideDot = document.getElementById('sideDot');
+  const sideConn = document.getElementById('sideConn');
+  const sideTag = document.getElementById('sideModeTag');
+  const banner = document.getElementById('modeBanner');
+  const bannerText = document.getElementById('modeBannerText');
+  const cname = state.clusterInfo.context || 'docker-desktop';
+  document.getElementById('sideClusterName').textContent = state.clusterInfo.isAws ? `${cname} (AWS EKS)` : cname;
+
+  if (isLive && !state.forceSimulated) {
+    pill.className = 'badge green'; text.textContent = 'LIVE K8S';
+    sideDot.className = 'dot green'; sideConn.textContent = 'Connected';
+    sideTag.textContent = 'LIVE'; sideTag.className = 'badge green hide-sm';
+    banner.className = 'mode-banner live';
+    bannerText.innerHTML = `<strong>LIVE TELEMETRY:</strong> Connected to Kubernetes (<code>${cname}</code>) &amp; Prometheus. All pod counts, events, and fault-injection actions reflect real cluster state.`;
+    document.getElementById('toggleSimBtn').textContent = 'Preview Simulated Mode';
+  } else {
+    pill.className = 'badge amber'; text.textContent = 'SIMULATED';
+    sideDot.className = 'dot amber'; sideConn.textContent = 'Mock Mode';
+    sideTag.textContent = 'DEMO'; sideTag.className = 'badge amber hide-sm';
+    banner.className = 'mode-banner sim';
+    bannerText.innerHTML = `<strong>SIMULATED / MOCK MODE:</strong> Showing realistic prototype telemetry (${state.forceSimulated ? 'manually enabled' : 'start-monitoring.ps1 / FastAPI backend offline'}). No real Kubernetes mutations are executed in this mode.`;
+    document.getElementById('toggleSimBtn').textContent = state.forceSimulated ? 'Connect Live Cluster' : 'Retry Live Connection';
+  }
+}
+
+function toggleSimulatedMode() {
+  state.forceSimulated = !state.forceSimulated;
+  pollLive();
+}
+function manualRefresh() { pollLive(); toast('Telemetry refreshed', 'ok'); }
+function onClusterChange() {
+  const val = document.getElementById('clusterSelect').value;
+  if (val !== 'auto') toast(`Selected view context: ${val}`, 'ok');
+  renderCurrentPage();
+}
+
+// ─────────────────────────────────────────────────────────────
+// Page Navigation & Renderers
+// ─────────────────────────────────────────────────────────────
+const PAGE_TITLES = {
+  overview: 'Overview',
+  cluster: 'Cluster Monitoring',
+  pods: 'Pod Management',
+  scaling: 'Auto Scaling',
+  healing: 'Self-Healing',
+  load: 'Load Testing',
+  events: 'Events & Logs',
+  settings: 'Settings'
+};
+
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    el.classList.add('active');
+    state.page = el.dataset.page;
+    document.getElementById('topBreadcrumb').textContent = PAGE_TITLES[state.page] || 'Overview';
+    renderCurrentPage();
+  });
+});
+
+function filteredPods() {
+  const ns = document.getElementById('nsSelect').value;
+  return (state.clusterInfo.pods || []).filter(p => {
+    if (ns !== 'all' && p.namespace !== ns) return false;
+    if (state.podStatusFilter !== 'ALL' && p.status !== state.podStatusFilter) return false;
+    if (state.podSearch && !p.name.toLowerCase().includes(state.podSearch.toLowerCase())) return false;
+    return true;
+  });
+}
+
+function statusBadge(st) {
+  const map = { Running: 'green', Pending: 'amber', Failed: 'red', CrashLoopBackOff: 'red', Recovered: 'green', Normal: 'blue', Warning: 'amber', Failure: 'red', Recovery: 'green', Scaling: 'violet' };
+  return `<span class="badge ${map[st] || 'gray'}">${st}</span>`;
+}
+
+function renderOverview() {
+  const pods = filteredPods();
+  const running = pods.filter(p => p.status === 'Running').length;
+  const failed = pods.filter(p => p.status === 'Failed' || p.status === 'CrashLoopBackOff').length;
+  const pending = pods.filter(p => p.status === 'Pending').length;
+  const curCpu = state.cpuSeries[state.cpuSeries.length - 1] || 0;
+  const curMem = state.memSeries[state.memSeries.length - 1] || 0;
+  const memMiB = (curMem / 100) * 512 * Math.max(1, state.clusterInfo.deployment.replicas || 1);
+  const recRate = state.healing.attempts ? ((state.healing.succeeded / state.healing.attempts) * 100).toFixed(1) : '100.0';
+  const dep = state.clusterInfo.deployment || {};
+
+  return `
+    <div class="page-head">
+      <div>
+        <h1>Cloud Infrastructure Overview</h1>
+        <p>Monitor, manage, and automatically recover your Kubernetes workloads.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge ${state.liveConnected && !state.forceSimulated ? 'green' : 'amber'}">${state.liveConnected && !state.forceSimulated ? 'Live Telemetry' : 'Simulated Telemetry'}</span>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="card">
+        <div class="metric-label">Total Pods</div>
+        <div class="metric-val">${pods.length}</div>
+        <div class="metric-sub">
+          <span style="color:var(--green)">● ${running} Running</span>
+          <span style="color:var(--red)">● ${failed} Failed</span>
+          <span style="color:var(--amber)">● ${pending} Pending</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="metric-label">CPU Utilization</div>
+        <div class="metric-val">${curCpu.toFixed(1)}%</div>
+        <div class="chart-box sm"><canvas id="ovCpuSpark"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="metric-label">Memory Utilization</div>
+        <div class="metric-val">${curMem.toFixed(1)}%</div>
+        <div class="metric-sub"><span>${memMiB.toFixed(0)} MiB consumed across replicas</span></div>
+      </div>
+
+      <div class="card">
+        <div class="metric-label">Self-Healing Events</div>
+        <div class="metric-val">${state.healing.succeeded}</div>
+        <div class="metric-sub">
+          <span style="color:var(--green)">${recRate}% success rate</span>
+          <span>Avg ${state.healing.avgRecoverySec}s recovery</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-title">
+          <span>B. Resource Utilization</span>
+          <div class="seg-btns">
+            ${['5m','15m','1h','24h'].map(tf => `<button class="${state.timeframe===tf?'active':''}" onclick="state.timeframe='${tf}';pollLive();">${tf}</button>`).join('')}
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="chart-box"><canvas id="ovCpuChart"></canvas></div>
+          <div class="chart-box"><canvas id="ovMemChart"></canvas></div>
+          <div class="chart-box"><canvas id="ovNetChart"></canvas></div>
+          <div class="chart-box"><canvas id="ovPodChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>A. Cluster Health</span>${statusBadge(state.clusterInfo.healthyNodes > 0 ? 'Running' : 'Pending')}</div>
+        <div class="kv-grid">
+          <div class="kv-box"><div class="kv-k">Cluster Status</div><div class="kv-v" style="color:var(--green)">Healthy (${state.liveConnected && !state.forceSimulated ? 'Live' : 'Simulated'})</div></div>
+          <div class="kv-box"><div class="kv-k">Node Count / Healthy</div><div class="kv-v">${state.clusterInfo.nodes.length} / ${state.clusterInfo.healthyNodes} Ready</div></div>
+          <div class="kv-box"><div class="kv-k">Deployment Status</div><div class="kv-v">${dep.readyReplicas || 1}/${dep.desiredReplicas || 1} Ready</div></div>
+          <div class="kv-box"><div class="kv-k">Kubernetes Version</div><div class="kv-v mono">${state.clusterInfo.k8sVersion || 'v1.36.1'}</div></div>
+          <div class="kv-box"><div class="kv-k">Active Namespace</div><div class="kv-v mono">${document.getElementById('nsSelect').value}</div></div>
+          <div class="kv-box"><div class="kv-k">Environment</div><div class="kv-v">${state.clusterInfo.isAws ? 'AWS EKS (ap-south-1)' : 'Docker Desktop kind'}</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>C. Auto Scaling Activity</span><span class="badge violet">PPO + Rule Hybrid</span></div>
+        <div class="kv-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:12px;">
+          <div class="kv-box"><div class="kv-k">Min</div><div class="kv-v">${state.scalingConfig.minReplicas}</div></div>
+          <div class="kv-box"><div class="kv-k">Max</div><div class="kv-v">${state.scalingConfig.maxReplicas}</div></div>
+          <div class="kv-box"><div class="kv-k">Desired</div><div class="kv-v">${dep.desiredReplicas || 1}</div></div>
+          <div class="kv-box"><div class="kv-k">Current</div><div class="kv-v">${dep.replicas || 1}</div></div>
+          <div class="kv-box"><div class="kv-k">Target CPU</div><div class="kv-v">${state.scalingConfig.targetCpu}%</div></div>
+        </div>
+        <div class="chart-box"><canvas id="ovScaleChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>D. Recent Events</span><button onclick="navigateTo('events')" style="padding:3px 9px;font-size:11px;">View All</button></div>
+        <div class="feed">
+          ${state.events.slice(0, 8).map(ev => `
+            <div class="feed-item">
+              ${statusBadge(ev.category)}
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:600;color:var(--text-strong);">${ev.reason} <span class="mono" style="color:var(--muted);font-weight:400;">${ev.resource}</span></div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${ev.message}</div>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--dim);">${ev.timestamp}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderClusterMonitoring() {
+  const nodes = state.clusterInfo.nodes || [];
+  const curCpu = state.cpuSeries[state.cpuSeries.length - 1] || 0;
+  const curMem = state.memSeries[state.memSeries.length - 1] || 0;
+  return `
+    <div class="page-head">
+      <div><h1>Cluster &amp; Infrastructure Monitoring</h1><p>Real-time Kubernetes nodes, AWS EC2 / kind telemetry, and ShopEase HTTP route metrics from Prometheus &amp; Grafana.</p></div>
+      <div style="display:flex;gap:8px;">
+        <a class="pill badge violet" href="${state.grafanaUrl}" target="_blank">Open Grafana Dashboard</a>
+        <a class="pill badge blue" href="http://localhost:9090" target="_blank">Open Prometheus UI</a>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title">CPU &amp; Memory Trends</div><div class="chart-box"><canvas id="clResChart"></canvas></div></div>
+      <div class="card"><div class="card-title">Site Throughput (req/s) &amp; Latency (ms)</div><div class="chart-box"><canvas id="clHttpChart"></canvas></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Cluster Nodes (AWS EKS / Docker Desktop)</div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Node</th><th>Instance / Zone</th><th>Kubelet</th><th>Capacity</th><th>Status</th></tr></thead>
+          <tbody>
+            ${nodes.map(n => `<tr><td class="mono">${n.name}</td><td>${n.instance||'local'} / ${n.zone||'kind'}</td><td class="mono">${n.kubelet}</td><td>${n.cpuCap} vCPU / ${n.memCap}</td><td>${statusBadge(n.ready?'Running':'Failed')}</td></tr>`).join('')}
+          </tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="card-title">ShopEase HTTP Routes (Flask Exporter)</div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Method &amp; Route</th><th>Status</th><th>Req/s</th></tr></thead>
+          <tbody>
+            ${state.routes.map(r => `<tr><td class="mono">${r.method} ${r.path}</td><td>${statusBadge(r.status.startsWith('5')?'Failed':'Running')} ${r.status}</td><td>${r.rps.toFixed(2)}</td></tr>`).join('')}
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPodManagement() {
+  const pods = filteredPods();
+  return `
+    <div class="page-head">
+      <div><h1>Pod Management</h1><p>Inspect container health, stream logs, and trigger controlled pod failures to verify Kubernetes self-healing.</p></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input placeholder="Search pods by name..." value="${state.podSearch}" oninput="state.podSearch=this.value;renderCurrentPage();" style="min-width:240px;">
+          <select onchange="state.podStatusFilter=this.value;renderCurrentPage();">
+            ${['ALL','Running','Pending','Failed','CrashLoopBackOff'].map(s => `<option value="${s}" ${state.podStatusFilter===s?'selected':''}>Status: ${s}</option>`).join('')}
+          </select>
+        </div>
+        <span style="color:var(--muted);font-size:12px;">Showing ${pods.length} pod(s)</span>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Pod Name</th><th>Namespace</th><th>Status</th><th>Node</th><th>CPU</th><th>Memory</th><th>Restarts</th><th>Age</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${pods.length ? pods.map(p => `
+            <tr>
+              <td class="mono">${p.name}</td>
+              <td class="mono">${p.namespace}</td>
+              <td>${statusBadge(p.status)}</td>
+              <td class="mono">${p.node || '-'}</td>
+              <td>${p.cpu || '--'}</td>
+              <td>${p.mem || '--'}</td>
+              <td>${p.restarts}</td>
+              <td>${p.age || '--'}</td>
+              <td style="display:flex;gap:6px;">
+                <button onclick="inspectPod('${p.name}','${p.namespace}')" style="padding:4px 8px;font-size:11.5px;">Inspect</button>
+                <button class="btn-danger" onclick="confirmFaultInject('${p.name}','${p.namespace}')" style="padding:4px 8px;font-size:11.5px;">Inject Failure</button>
+              </td>
+            </tr>
+          `).join('') : '<tr><td colspan="9" class="empty">No pods match the current filter.</td></tr>'}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+async function inspectPod(name, ns) {
+  const pod = (state.clusterInfo.pods || []).find(p => p.name === name) || { name, namespace: ns, status: 'Running', restarts: 0, node: 'node-1', age: '--' };
+  let logsText = '[SIMULATED] Flask HTTP server listening on :5000\nGET /healthz 200 OK\nPrometheus /metrics scraped cleanly.';
+  if (state.liveConnected && !state.forceSimulated) {
+    try {
+      const res = await apiFetch(`/api/pod-logs?pod=${encodeURIComponent(name)}&ns=${encodeURIComponent(ns)}&tail=60`);
+      if (res.lines && res.lines.length) logsText = res.lines.join('\n');
+    } catch {}
+  }
+  openModal(`Pod Inspector: ${name}`, `
+    <div class="kv-grid" style="margin-bottom:14px;">
+      <div class="kv-box"><div class="kv-k">Namespace / Status</div><div class="kv-v">${ns} &bull; ${statusBadge(pod.status)}</div></div>
+      <div class="kv-box"><div class="kv-k">Node / Age / Restarts</div><div class="kv-v">${pod.node} &bull; ${pod.age} &bull; ${pod.restarts} restarts</div></div>
+      <div class="kv-box"><div class="kv-k">Liveness Probe</div><div class="kv-v" style="color:var(--green)">HTTP GET :5000/ (interval 10s)</div></div>
+      <div class="kv-box"><div class="kv-k">Readiness Probe</div><div class="kv-v" style="color:var(--green)">Ready=${pod.ready !== false}</div></div>
+    </div>
+    <div class="metric-label" style="margin-bottom:6px;">Container Logs (${state.liveConnected && !state.forceSimulated ? 'Live kubectl logs' : 'Simulated'})</div>
+    <div class="terminal">${logsText.replace(/</g,'&lt;')}</div>
+  `);
+}
+
+function confirmFaultInject(name, ns) {
+  const modeNote = (state.liveConnected && !state.forceSimulated)
+    ? `This will execute <code>kubectl delete pod ${name} -n ${ns}</code> on your live cluster so Kubernetes ReplicaSet &amp; Self-Healing immediately create a replacement pod.`
+    : `Running in <strong>Simulated Mode</strong>: this will simulate pod failure and walk through the 6-stage recovery timeline without touching any real cluster.`;
+  openModal('Confirm Controlled Fault Injection', `
+    <p style="margin-top:0;line-height:1.5;">Inject controlled failure into pod <strong class="mono">${name}</strong> (namespace <strong class="mono">${ns}</strong>)?</p>
+    <div class="mode-banner ${state.liveConnected && !state.forceSimulated ? 'live' : 'sim'}" style="margin-bottom:0;">${modeNote}</div>
+  `, `
+    <button onclick="closeModal()">Cancel</button>
+    <button class="btn-danger" onclick="executeFaultInject('${name}','${ns}')">Confirm Fault Injection</button>
+  `);
+}
+
+async function executeFaultInject(name, ns) {
+  closeModal();
+  state.healing.totalFailures++;
+  state.healing.attempts++;
+  state.healing.lastFailedPod = name;
+  state.healing.lastReason = (state.liveConnected && !state.forceSimulated) ? 'Controlled pod deletion (fault injection)' : 'Simulated container termination';
+  state.healing.activeStage = 2;
+
+  if (state.liveConnected && !state.forceSimulated) {
+    try {
+      const res = await apiFetch(`/api/pods/fault-inject?pod=${encodeURIComponent(name)}&ns=${encodeURIComponent(ns)}`);
+      if (res.ok) {
+        toast(`Fault injected on ${name}; watching ReplicaSet self-healing...`, 'warn');
+        state.healing.succeeded++;
+        state.healing.history.unshift({ time: new Date().toLocaleTimeString(), failedPod: name, replacementPod: 'Pending ReplicaSet...', reason: 'Controlled pod deletion', duration: 'Live', status: 'Recovered' });
+        navigateTo('healing');
+        setTimeout(() => pollLive(), 2500);
+        return;
+      }
+    } catch {}
+  }
+
+  // Simulated recovery sequence
+  toast(`[SIMULATED] Fault injected on ${name}`, 'warn');
+  navigateTo('healing');
+  [3, 4, 5, 6].forEach((st, idx) => {
+    setTimeout(() => {
+      state.healing.activeStage = st;
+      if (st === 6) {
+        const repName = name.slice(0, -5) + Math.random().toString(36).slice(2, 7);
+        state.healing.succeeded++;
+        state.healing.lastReplacementPod = repName;
+        state.healing.history.unshift({ time: new Date().toLocaleTimeString(), failedPod: name, replacementPod: repName, reason: 'Simulated health check failure', duration: '6.2s', status: 'Recovered' });
+        toast(`[SIMULATED] Pod ${repName} restored and ready`, 'ok');
+      }
+      renderCurrentPage();
+    }, (idx + 1) * 900);
+  });
+}
+
+function renderAutoScaling() {
+  const dep = state.clusterInfo.deployment || {};
+  const curCpu = state.cpuSeries[state.cpuSeries.length - 1] || 0;
+  return `
+    <div class="page-head">
+      <div><h1>Horizontal Pod Auto Scaling</h1><p>Manage PPO + Transformer &amp; Rule hybrid autoscaler bounds, CPU targets, and live scaling transitions.</p></div>
+    </div>
+    <div class="grid-3">
+      <div class="card"><div class="metric-label">Current / Desired Replicas</div><div class="metric-val">${dep.replicas || 1} / ${dep.desiredReplicas || 1}</div><div class="metric-sub">Min: ${state.scalingConfig.minReplicas} &bull; Max: ${state.scalingConfig.maxReplicas}</div></div>
+      <div class="card"><div class="metric-label">CPU Current vs Target</div><div class="metric-val">${curCpu.toFixed(1)}% <span style="font-size:15px;color:var(--muted)">/ ${state.scalingConfig.targetCpu}%</span></div><div class="metric-sub">Status: ${state.scalingConfig.enabled ? '<span style="color:var(--green)">Autoscaling Enabled</span>' : '<span style="color:var(--red)">Paused</span>'}</div></div>
+      <div class="card"><div class="metric-label">Scaling Policy Engine</div><div class="metric-val" style="font-size:20px;">PPO + Multi-Signal</div><div class="metric-sub">Gate &tau;=0.70 &bull; Actions {-2,-1,0,+1,+2}</div></div>
+    </div>
+
+    <div class="grid-2-1">
+      <div class="card">
+        <div class="card-title">Replica Count vs CPU Utilization</div>
+        <div class="chart-box"><canvas id="scChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Autoscaler Configuration</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <label>Minimum Replicas<br><input id="cfgMin" type="number" min="1" max="10" value="${state.scalingConfig.minReplicas}" style="width:100%;margin-top:4px;"></label>
+          <label>Maximum Replicas<br><input id="cfgMax" type="number" min="1" max="10" value="${state.scalingConfig.maxReplicas}" style="width:100%;margin-top:4px;"></label>
+          <label>Target CPU Utilization (%)<br><input id="cfgCpu" type="number" min="10" max="95" value="${state.scalingConfig.targetCpu}" style="width:100%;margin-top:4px;"></label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="cfgEnabled" type="checkbox" ${state.scalingConfig.enabled?'checked':''}> Enable Autonomous Scaling Controller
+          </label>
+          <button class="btn-primary" onclick="confirmScalingSave()">Apply Configuration</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Scaling History</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Timestamp</th><th>Previous Replicas</th><th>New Replicas</th><th>Decision Source</th><th>Triggering Condition</th></tr></thead>
+        <tbody>
+          ${state.scalingHistory.map(h => `<tr><td class="mono">${h.time}</td><td>${h.prev}</td><td><strong>${h.next}</strong> ${h.next>h.prev?'<span style="color:var(--green)">▲</span>':'<span style="color:var(--amber)">▼</span>'}</td><td>${statusBadge(h.source==='PPO'?'Recovery':h.source==='Safety Rule'?'Failure':'Scaling')} ${h.source}</td><td>${h.trigger}</td></tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+function confirmScalingSave() {
+  const min = Number(document.getElementById('cfgMin').value);
+  const max = Number(document.getElementById('cfgMax').value);
+  const cpu = Number(document.getElementById('cfgCpu').value);
+  const enabled = document.getElementById('cfgEnabled').checked;
+  openModal('Confirm Autoscaling Policy Change', `
+    <p>Apply new autoscaler settings?</p>
+    <div class="kv-grid">
+      <div class="kv-box"><div class="kv-k">Replica Bounds</div><div class="kv-v">${min} to ${max} pods</div></div>
+      <div class="kv-box"><div class="kv-k">CPU Target / Controller</div><div class="kv-v">${cpu}% &bull; ${enabled ? 'Enabled' : 'Disabled'}</div></div>
+    </div>
+  `, `
+    <button onclick="closeModal()">Cancel</button>
+    <button class="btn-primary" onclick="applyScalingSave(${min},${max},${cpu},${enabled})">Confirm &amp; Apply</button>
+  `);
+}
+
+async function applyScalingSave(min, max, cpu, enabled) {
+  closeModal();
+  state.scalingConfig = { minReplicas: min, maxReplicas: Math.max(min, max), targetCpu: cpu, enabled };
+  if (state.liveConnected && !state.forceSimulated) {
+    try {
+      await apiFetch(`/api/scaling/config?min=${min}&max=${max}&targetCpu=${cpu}&enabled=${enabled}`);
+      toast('Live autoscaler configuration updated', 'ok');
+      renderCurrentPage();
+      return;
+    } catch {}
+  }
+  toast('[SIMULATED] Autoscaler configuration updated', 'warn');
+  renderCurrentPage();
+}
+
+function renderSelfHealing() {
+  const h = state.healing;
+  const stages = [
+    ['1. Detection', 'Failure Detected', 'Container exit or missed heartbeat'],
+    ['2. Probe', 'Health Check Failed', 'Liveness / readiness threshold breached'],
+    ['3. Controller', 'K8s Controller Identifies Failure', 'ReplicaSet detects desired > ready'],
+    ['4. Provision', 'Replacement Pod Created', 'Scheduler assigns replacement pod'],
+    ['5. Warmup', 'Pod Becomes Ready', 'Container passes readiness probe'],
+    ['6. Restored', 'Application Restored', 'Service endpoints re-balanced']
+  ];
+  return `
+    <div class="page-head">
+      <div><h1>Self-Healing &amp; Fault Recovery</h1><p>Autonomous failure detection, Kubernetes ReplicaSet replacement, and recovery lifecycle tracking.</p></div>
+      <span class="badge ${h.activeStage===6?'green':'amber'}">${h.activeStage===6?'System Self-Healed':'Recovery In Progress'}</span>
+    </div>
+
+    <div class="grid-4">
+      <div class="card"><div class="metric-label">Failures Detected</div><div class="metric-val">${h.totalFailures}</div><div class="metric-sub">Recovery attempts: ${h.attempts}</div></div>
+      <div class="card"><div class="metric-label">Successful Recoveries</div><div class="metric-val" style="color:var(--green)">${h.succeeded}</div><div class="metric-sub">Failed recoveries: ${h.failed}</div></div>
+      <div class="card"><div class="metric-label">Average Recovery Time</div><div class="metric-val">${h.avgRecoverySec}s</div><div class="metric-sub">Zero manual intervention</div></div>
+      <div class="card"><div class="metric-label">Overall Status</div><div class="metric-val" style="font-size:21px;color:var(--green)">${h.status}</div><div class="metric-sub">Pod Replacement Verified</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title"><span>Real-Time Recovery Workflow</span><button class="btn-danger" onclick="navigateTo('pods')" style="padding:4px 10px;font-size:11.5px;">Go to Fault Injection</button></div>
+      <div class="pipeline">
+        ${stages.map((st, idx) => {
+          const step = idx + 1;
+          const cls = step < h.activeStage || h.activeStage === 6 ? 'done' : (step === h.activeStage ? 'active' : '');
+          return `<div class="stage ${cls}"><div class="stage-num">${st[0]}</div><div class="stage-title">${st[1]}</div><div class="stage-desc">${st[2]}</div></div>`;
+        }).join('')}
+      </div>
+      <div class="kv-grid" style="margin-top:12px;">
+        <div class="kv-box"><div class="kv-k">Failed Pod</div><div class="kv-v mono" style="color:var(--red)">${h.lastFailedPod}</div><div class="kv-k" style="margin-top:4px;">Reason: ${h.lastReason}</div></div>
+        <div class="kv-box"><div class="kv-k">Replacement Pod</div><div class="kv-v mono" style="color:var(--green)">${h.lastReplacementPod}</div><div class="kv-k" style="margin-top:4px;">Status: ${h.activeStage===6?'Ready & Serving':'Provisioning...'}</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recovery History</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Timestamp</th><th>Failed Pod</th><th>Replacement Pod</th><th>Failure Reason</th><th>Duration</th><th>Status</th></tr></thead>
+        <tbody>
+          ${h.history.map(r => `<tr><td class="mono">${r.time}</td><td class="mono">${r.failedPod}</td><td class="mono">${r.replacementPod}</td><td>${r.reason}</td><td>${r.duration}</td><td>${statusBadge(r.status)}</td></tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+function renderLoadTesting() {
+  const ls = state.loadStatus;
+  return `
+    <div class="page-head">
+      <div><h1>Workload Simulation &amp; Load Testing</h1><p>Stress-test ShopEase concurrency and observe real-time Kubernetes pod scaling under demand.</p></div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="toolbar">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <label>Virtual Users <input id="ltUsers" type="number" min="1" max="200" value="${state.simLoadUsers}" style="width:90px;margin-left:4px;"></label>
+          <label>Duration (s, 0=no timer) <input id="ltDur" type="number" min="0" max="600" value="${state.simLoadDuration}" style="width:90px;margin-left:4px;"></label>
+          <button class="btn-success" onclick="startLoadAction()">Start Load Test</button>
+          <button class="btn-danger" onclick="stopLoadAction()">Stop Load Test</button>
+          <button onclick="resetLoadAction()">Reset Test</button>
+        </div>
+        ${statusBadge(ls.running ? 'Running' : 'Pending')}
+      </div>
+      <div class="grid-4" style="margin-bottom:0;">
+        <div class="kv-box"><div class="kv-k">Requests / sec</div><div class="kv-v">${Number(ls.rps).toFixed(1)} req/s</div></div>
+        <div class="kv-box"><div class="kv-k">Avg / P95 Response Time</div><div class="kv-v">${ls.meanMs} ms / ${ls.p95Ms} ms</div></div>
+        <div class="kv-box"><div class="kv-k">Error Rate / Availability</div><div class="kv-v">${ls.errorRate}% / ${ls.availability}%</div></div>
+        <div class="kv-box"><div class="kv-k">Total Transactions</div><div class="kv-v">${ls.total} (${ls.ok} OK, ${ls.fail} err)</div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card"><div class="card-title">Incoming Requests &amp; Response Time</div><div class="chart-box"><canvas id="ltReqChart"></canvas></div></div>
+      <div class="card"><div class="card-title">CPU, Memory &amp; Active Replicas Response</div><div class="chart-box"><canvas id="ltScaleChart"></canvas></div></div>
+    </div>
+  `;
+}
+
+async function startLoadAction() {
+  state.simLoadUsers = Number(document.getElementById('ltUsers').value || 50);
+  const durRaw = document.getElementById('ltDur').value;
+  state.simLoadDuration = durRaw === '' ? 120 : Math.max(0, Number(durRaw));
+  if (state.liveConnected && !state.forceSimulated) {
+    try {
+      state.loadStatus = await apiFetch(`/api/load-test/start?threads=${state.simLoadUsers}&duration=${state.simLoadDuration}`);
+      toast(`Started live load test (${state.simLoadUsers} threads)`, 'ok');
+      renderCurrentPage();
+      return;
+    } catch {}
+  }
+  state.simLoadRunning = true;
+  state.simElapsed = 0;
+  toast(`[SIMULATED] Load simulation started (${state.simLoadUsers} virtual users)`, 'warn');
+  renderCurrentPage();
+}
+
+async function stopLoadAction() {
+  if (state.liveConnected && !state.forceSimulated) {
+    try { state.loadStatus = await apiFetch('/api/load-test/stop'); } catch {}
+  }
+  state.simLoadRunning = false;
+  toast('Load test stopped', 'ok');
+  renderCurrentPage();
+}
+
+async function resetLoadAction() {
+  if (state.liveConnected && !state.forceSimulated) {
+    try { state.loadStatus = await apiFetch('/api/load-test/reset'); } catch {}
+  }
+  state.simLoadRunning = false; state.simElapsed = 0;
+  state.loadStatus = { running: false, threads: state.simLoadUsers, ok: 0, fail: 0, total: 0, availability: 100.0, errorRate: 0.0, rps: 0.0, meanMs: 0.0, p95Ms: 0.0, elapsed: 0 };
+  toast('Load test counters reset', 'ok');
+  renderCurrentPage();
+}
+
+function renderEventsAndLogs() {
+  const evs = state.events.filter(e => {
+    if (state.eventFilter !== 'ALL' && e.category !== state.eventFilter && e.type !== state.eventFilter) return false;
+    if (state.eventSearch && !(e.message + e.reason + e.resource).toLowerCase().includes(state.eventSearch.toLowerCase())) return false;
+    return true;
+  });
+  return `
+    <div class="page-head"><div><h1>Events &amp; Logs</h1><p>Searchable Kubernetes event stream and live container terminal logs.</p></div></div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="toolbar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input placeholder="Search events..." value="${state.eventSearch}" oninput="state.eventSearch=this.value;renderCurrentPage();" style="min-width:240px;">
+          <div class="seg-btns">
+            ${['ALL','Normal','Warning','Failure','Recovery','Scaling'].map(f => `<button class="${state.eventFilter===f?'active':''}" onclick="state.eventFilter='${f}';renderCurrentPage();">${f}</button>`).join('')}
+          </div>
+        </div>
+        <span style="color:var(--muted);font-size:12px;">${evs.length} event(s)</span>
+      </div>
+      <div class="table-wrap" style="max-height:280px;overflow-y:auto;"><table>
+        <thead><tr><th>Timestamp</th><th>Type</th><th>Category</th><th>Resource</th><th>Namespace</th><th>Description</th></tr></thead>
+        <tbody>
+          ${evs.length ? evs.map(e => `<tr><td class="mono">${e.timestamp}</td><td>${statusBadge(e.type)}</td><td>${statusBadge(e.category)}</td><td class="mono">${e.resource}</td><td class="mono">${e.namespace}</td><td>${e.message}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">No matching events found.</td></tr>'}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Live Container Log Stream (AI Scaler Decisions)</span><span class="mono" style="font-size:11px;color:var(--muted);">deployment/shopease-scaler</span></div>
+      <div class="terminal">${state.scalerLogs.join('\n').replace(/</g,'&lt;')}</div>
+    </div>
+  `;
+}
+
+function renderSettings() {
+  return `
+    <div class="page-head"><div><h1>Platform Settings</h1><p>Configure Kubernetes cluster endpoints, Prometheus/FastAPI backend URLs, autoscaling defaults, and dashboard preferences.</p></div></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">FastAPI / Monitoring Backend &amp; Observability</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <label>Backend API Base URL (FastAPI / PowerShell Server)<br><input id="setApi" value="${state.apiBase}" style="width:100%;margin-top:4px;"></label>
+          <label>Prometheus API Base URL<br><input id="setProm" value="${state.promBase}" style="width:100%;margin-top:4px;"></label>
+          <label>Grafana Dashboard URL<br><input id="setGraf" value="${state.grafanaUrl}" style="width:100%;margin-top:4px;"></label>
+          <button class="btn-primary" onclick="saveSettings()">Save Endpoints</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Dashboard Appearance &amp; Polling</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <label>Telemetry Refresh Interval<br>
+            <select id="setRefresh" style="width:100%;margin-top:4px;">
+              <option value="3000" ${state.refreshMs===3000?'selected':''}>3 seconds</option>
+              <option value="5000" ${state.refreshMs===5000?'selected':''}>5 seconds (Default)</option>
+              <option value="15000" ${state.refreshMs===15000?'selected':''}>15 seconds</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="setSim" ${state.forceSimulated?'checked':''}> Force Simulated Prototype Mode (disables live cluster calls)</label>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" checked> Enable Alert Toast Notifications</label>
+          <button class="btn-primary" onclick="saveAppearance()">Apply Preferences</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function saveSettings() {
+  state.apiBase = document.getElementById('setApi').value.replace(/\/+$/, '');
+  state.promBase = document.getElementById('setProm').value.replace(/\/+$/, '');
+  state.grafanaUrl = document.getElementById('setGraf').value;
+  localStorage.setItem('cgApiBase', state.apiBase);
+  localStorage.setItem('cgPromBase', state.promBase);
+  localStorage.setItem('cgGrafanaUrl', state.grafanaUrl);
+  toast('Monitoring endpoints saved', 'ok');
+  pollLive();
+}
+function saveAppearance() {
+  state.refreshMs = Number(document.getElementById('setRefresh').value);
+  state.forceSimulated = document.getElementById('setSim').checked;
+  localStorage.setItem('cgRefreshMs', state.refreshMs);
+  resetPollTimer();
+  toast('Dashboard preferences updated', 'ok');
+  pollLive();
+}
+
+function navigateTo(page) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
+  state.page = page;
+  document.getElementById('topBreadcrumb').textContent = PAGE_TITLES[page] || 'Overview';
+  renderCurrentPage();
+}
+
+function renderCurrentPage(fromTimer = false) {
+  if (fromTimer) {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT') return;
+  }
+  const root = document.getElementById('pageRoot');
+  if (state.page === 'overview') {
+    root.innerHTML = renderOverview();
+    drawLineChart('ovCpuSpark', [{ label: 'CPU', data: state.cpuSeries, color: '#3b82f6', fill: 'rgba(59,130,246,0.16)' }], { compact: true, min: 0, max: 100 });
+    drawLineChart('ovCpuChart', [{ label: 'CPU', data: state.cpuSeries, color: '#3b82f6', unit: '%', fill: 'rgba(59,130,246,0.12)' }], { min: 0, max: 100 });
+    drawLineChart('ovMemChart', [{ label: 'Memory', data: state.memSeries, color: '#10b981', unit: '%', fill: 'rgba(16,185,129,0.12)' }], { min: 0, max: 100 });
+    drawLineChart('ovNetChart', [{ label: 'Network RX', data: state.netSeries, color: '#8b5cf6', unit: ' KB/s', fill: 'rgba(139,92,246,0.12)' }], { min: 0 });
+    drawLineChart('ovPodChart', [{ label: 'Pods', data: state.repSeries, color: '#f59e0b', unit: '', decimals: 0 }], { min: 0, max: 5, decimals: 0 });
+    drawLineChart('ovScaleChart', [{ label: 'Replicas', data: state.repSeries, color: '#8b5cf6', unit: '', decimals: 0, fill: 'rgba(139,92,246,0.15)' }], { min: 0, max: 5, decimals: 0 });
+  } else if (state.page === 'cluster') {
+    root.innerHTML = renderClusterMonitoring();
+    drawLineChart('clResChart', [{ label: 'CPU', data: state.cpuSeries, color: '#3b82f6', unit: '%' }, { label: 'Memory', data: state.memSeries, color: '#10b981', unit: '%' }], { min: 0, max: 100 });
+    drawLineChart('clHttpChart', [{ label: 'RPS', data: state.rpsSeries, color: '#10b981', unit: '/s' }, { label: 'P95 ms', data: state.latSeries, color: '#f59e0b', unit: 'ms' }], { min: 0 });
+  } else if (state.page === 'pods') {
+    root.innerHTML = renderPodManagement();
+  } else if (state.page === 'scaling') {
+    root.innerHTML = renderAutoScaling();
+    drawLineChart('scChart', [{ label: 'CPU %', data: state.cpuSeries, color: '#3b82f6', unit: '%' }, { label: 'Replicas x25', data: state.repSeries.map(r=>r*25), color: '#8b5cf6', unit: '' }], { min: 0, max: 110 });
+  } else if (state.page === 'healing') {
+    root.innerHTML = renderSelfHealing();
+  } else if (state.page === 'load') {
+    root.innerHTML = renderLoadTesting();
+    drawLineChart('ltReqChart', [{ label: 'RPS', data: state.rpsSeries, color: '#10b981', unit: '/s' }, { label: 'Latency ms', data: state.latSeries, color: '#f59e0b', unit: 'ms' }], { min: 0 });
+    drawLineChart('ltScaleChart', [{ label: 'CPU %', data: state.cpuSeries, color: '#3b82f6', unit: '%' }, { label: 'Mem %', data: state.memSeries, color: '#10b981', unit: '%' }, { label: 'Pods x25', data: state.repSeries.map(r=>r*25), color: '#8b5cf6', unit: '' }], { min: 0, max: 110 });
+  } else if (state.page === 'events') {
+    root.innerHTML = renderEventsAndLogs();
+  } else if (state.page === 'settings') {
+    root.innerHTML = renderSettings();
+  }
+}
+
+let pollTimer = null;
+function resetPollTimer() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollLive, state.refreshMs);
+}
+window.addEventListener('resize', () => renderCurrentPage(false));
+pollLive();
+resetPollTimer();
+</script>
+</body>
+</html>
