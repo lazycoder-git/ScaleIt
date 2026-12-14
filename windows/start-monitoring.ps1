@@ -9,12 +9,28 @@ $ErrorActionPreference = 'Continue'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $monitorHtmlPath = Join-Path $PSScriptRoot "monitor.html"
 
-$startedPids = @()
+$pfState = [hashtable]::Synchronized(@{
+    Stop    = $false
+    Entries = (New-Object System.Collections.ArrayList)
+})
 
 function Test-PortListening {
     param([int]$Port)
     $match = netstat -ano | Select-String ":$Port\s+.*LISTENING"
     return [bool]$match
+}
+
+function Start-PortForwardProcess {
+    param([hashtable]$Entry)
+    $outFile = Join-Path $env:TEMP "shopease-pf-$($Entry.LocalPort).out.log"
+    $errFile = Join-Path $env:TEMP "shopease-pf-$($Entry.LocalPort).err.log"
+    $proc = Start-Process -FilePath "kubectl" `
+        -ArgumentList "port-forward", "-n", $Entry.Namespace, $Entry.Target, "$($Entry.LocalPort):$($Entry.RemotePort)" `
+        -RedirectStandardOutput $outFile `
+        -RedirectStandardError $errFile `
+        -PassThru -WindowStyle Hidden
+    $Entry.Proc = $proc
+    return $proc
 }
 
 function Start-PortForwardIfFree {
@@ -27,17 +43,20 @@ function Start-PortForwardIfFree {
     )
     if (Test-PortListening -Port $LocalPort) {
         Write-Host "  [reuse] $Label already listening on http://localhost:$LocalPort" -ForegroundColor DarkYellow
-        return $null
+        return
     }
-    $outFile = Join-Path $env:TEMP "shopease-pf-$LocalPort.out.log"
-    $errFile = Join-Path $env:TEMP "shopease-pf-$LocalPort.err.log"
-    $proc = Start-Process -FilePath "kubectl" `
-        -ArgumentList "port-forward", "-n", $Namespace, $Target, "${LocalPort}:${RemotePort}" `
-        -RedirectStandardOutput $outFile `
-        -RedirectStandardError $errFile `
-        -PassThru -WindowStyle Hidden
+    $entry = [hashtable]::Synchronized(@{
+        Namespace  = $Namespace
+        Target     = $Target
+        LocalPort  = $LocalPort
+        RemotePort = $RemotePort
+        Label      = $Label
+        Managed    = $true
+        Proc       = $null
+    })
+    $proc = Start-PortForwardProcess -Entry $entry
+    [void]$pfState.Entries.Add($entry)
     Write-Host "  [started] $Label -> http://localhost:$LocalPort (PID $($proc.Id))" -ForegroundColor Green
-    return $proc.Id
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
@@ -46,21 +65,18 @@ Write-Host "============================================================" -Foreg
 Write-Host ""
 Write-Host "Starting Kubernetes port-forwards..." -ForegroundColor Yellow
 
-$p1 = Start-PortForwardIfFree -Namespace "default" -Target "svc/shopease-service" -LocalPort 5000 -RemotePort 80 -Label "ShopEase Storefront"
-if ($p1) { $startedPids += $p1 }
+Start-PortForwardIfFree -Namespace "default" -Target "svc/shopease-service" -LocalPort 5000 -RemotePort 80 -Label "ShopEase Storefront"
 
 $promSvc = kubectl get svc -n monitoring prometheus-kube-prometheus-prometheus -o name 2>$null
 if ($promSvc) {
-    $p2 = Start-PortForwardIfFree -Namespace "monitoring" -Target "svc/prometheus-kube-prometheus-prometheus" -LocalPort 9090 -RemotePort 9090 -Label "Prometheus UI"
-    if ($p2) { $startedPids += $p2 }
+    Start-PortForwardIfFree -Namespace "monitoring" -Target "svc/prometheus-kube-prometheus-prometheus" -LocalPort 9090 -RemotePort 9090 -Label "Prometheus UI"
 } else {
     Write-Host "  [skip] Prometheus service not found in 'monitoring' namespace" -ForegroundColor Yellow
 }
 
 $grafSvc = kubectl get svc -n monitoring prometheus-grafana -o name 2>$null
 if ($grafSvc) {
-    $p3 = Start-PortForwardIfFree -Namespace "monitoring" -Target "svc/prometheus-grafana" -LocalPort 3000 -RemotePort 80 -Label "Grafana UI"
-    if ($p3) { $startedPids += $p3 }
+    Start-PortForwardIfFree -Namespace "monitoring" -Target "svc/prometheus-grafana" -LocalPort 3000 -RemotePort 80 -Label "Grafana UI"
 } else {
     Write-Host "  [skip] Grafana service not found in 'monitoring' namespace" -ForegroundColor Yellow
 }
@@ -254,6 +270,33 @@ function Get-QueryParam {
 }
 
 try {
+    # Auto-reconnect port-forwards if a backing pod is killed during fault-injection / self-healing
+    $pfWatcher = [powershell]::Create()
+    $null = $pfWatcher.AddScript({
+        param($state)
+        while (-not $state.Stop) {
+            foreach ($entry in @($state.Entries)) {
+                if ($state.Stop) { break }
+                if (-not $entry.Managed) { continue }
+                $exited = ($null -eq $entry.Proc) -or $entry.Proc.HasExited
+                if ($exited) {
+                    $outFile = Join-Path $env:TEMP "shopease-pf-$($entry.LocalPort).out.log"
+                    $errFile = Join-Path $env:TEMP "shopease-pf-$($entry.LocalPort).err.log"
+                    try {
+                        $proc = Start-Process -FilePath "kubectl" `
+                            -ArgumentList "port-forward", "-n", $entry.Namespace, $entry.Target, "$($entry.LocalPort):$($entry.RemotePort)" `
+                            -RedirectStandardOutput $outFile `
+                            -RedirectStandardError $errFile `
+                            -PassThru -WindowStyle Hidden
+                        $entry.Proc = $proc
+                    } catch {}
+                }
+            }
+            Start-Sleep -Milliseconds 1200
+        }
+    }).AddArgument($pfState)
+    $pfWatcherAsync = $pfWatcher.BeginInvoke()
+
     $listener.Start()
     $listenerStarted = $true
     $webClient = New-Object System.Net.WebClient
@@ -438,13 +481,20 @@ try {
     }
 } finally {
     Write-Host "`nStopping load generator, monitor server and port-forwards..." -ForegroundColor Yellow
+    $pfState.Stop = $true
+    if ($pfWatcher) {
+        try { $null = $pfWatcher.EndInvoke($pfWatcherAsync) } catch {}
+        try { $pfWatcher.Dispose() } catch {}
+    }
     Stop-BrowserLoadTest
     if ($listenerStarted) {
         $listener.Stop()
         $listener.Close()
     }
-    foreach ($pidVal in $startedPids) {
-        Stop-Process -Id $pidVal -Force -ErrorAction SilentlyContinue
+    foreach ($entry in @($pfState.Entries)) {
+        if ($entry.Proc -and -not $entry.Proc.HasExited) {
+            Stop-Process -Id $entry.Proc.Id -Force -ErrorAction SilentlyContinue
+        }
     }
     Write-Host "Stopped cleanly." -ForegroundColor Green
 }
